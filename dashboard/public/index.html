@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZONDO · AI Assistant</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁️</text></svg>">
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#111927; --panel2:#0f1626; --border:#1f2b40;
+    --text:#e6edf7; --muted:#7d8aa0; --accent:#22c55e; --accent2:#3b82f6;
+    --warn:#f59e0b; --danger:#ef4444; --chip:#1a2436;
+    --radius:14px; --mono:ui-monospace,'SF Mono','Fira Code',Menlo,monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #13233f 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, #0e1a2b 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    padding:22px; min-height:100vh;
+  }
+  header{display:flex; align-items:center; justify-content:space-between; margin-bottom:20px}
+  .brand{display:flex; align-items:center; gap:14px}
+  .logo{
+    width:44px;height:44px;border-radius:12px;
+    background:linear-gradient(135deg,#22c55e,#0ea5e9);
+    display:grid;place-items:center;font-size:22px;
+    box-shadow:0 8px 24px rgba(34,197,94,.25);
+  }
+  h1{font-size:20px; font-weight:700; letter-spacing:.2px}
+  .sub{color:var(--muted); font-size:12.5px; margin-top:2px}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:8px;
+    background:var(--panel);border:1px solid var(--border);border-radius:999px;
+    padding:8px 14px;font-size:12.5px;font-weight:600;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  .dot.off{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+  .grid{display:grid;grid-template-columns: 1.5fr 1fr; gap:20px; align-items:start}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px; margin-bottom:20px;
+  }
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .card h2 .icon{font-size:15px}
+
+  /* Detection viewing */
+  .view{
+    background:var(--panel2);border:1px solid var(--border);border-radius:var(--radius);
+    overflow:hidden;position:relative;aspect-ratio:1/1; max-width:640px;margin:0 auto;
+  }
+  canvas{width:100%;height:100%;display:block}
+  #view{
+    position:absolute;inset:0;width:100%;height:100%;
+    background:#000;display:block;
+  }
+  .voff{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    background:rgba(0,0,0,.7);border:1px solid var(--border);border-radius:10px;
+    padding:12px 18px;font-size:13px;color:var(--muted);display:none;z-index:5;
+  }
+  .voff.show{display:block}
+  .view-meta{
+    position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;
+    font-family:var(--mono);font-size:12px;color:#cfe3d8;text-shadow:0 1px 3px rgba(0,0,0,.8);
+    pointer-events:none;
+  }
+  .view-meta .tag{background:rgba(0,0,0,.55);padding:3px 9px;border-radius:6px;backdrop-filter:blur(4px)}
+  .fps{color:#8be0a8}
+  .count{color:var(--warn)}
+  .empty-msg{
+    position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+    color:var(--muted);padding:20px;line-height:1.7;pointer-events:none;
+  }
+  .empty-msg .big{font-size:44px;margin-bottom:8px}
+
+  /* Controls */
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .row .lbl{font-size:13px;color:var(--text);min-width:110px}
+  .row .val{font-family:var(--mono);font-size:13px;color:var(--accent);min-width:52px}
+  input[type=range]{flex:1;height:6px;accent-color:var(--accent)}
+  input[type=number]{
+    background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:6px 8px;width:80px;font-family:var(--mono);font-size:13px;
+  }
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+    background:var(--chip);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:10px 14px;font-size:13.5px;font-weight:600;
+    transition:all .15s;user-select:none;
+  }
+  .btn:hover{background:#22304a;border-color:#33466b}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn .bi{font-size:16px;line-height:1}
+  .btn.primary{background:linear-gradient(135deg,#16a34a,#15803d);border-color:#1f9d50}
+  .btn.primary:hover{filter:brightness(1.1)}
+  .btn.danger{background:linear-gradient(135deg,#dc2626,#b91c1c);border-color:#ef4444}
+  .btn.ghost{background:transparent}
+  .btn.toggle.on{background:#14532d;border-color:#22c55e}
+  .btn.toggle.off{background:#450a0a;border-color:#ef4444}
+
+  /* LED bars */
+  .ledgrid{display:grid;grid-template-columns:1fr;gap:10px}
+  .ledrow{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+  .ledrow .swatch{width:14px;height:14px;border-radius:50%;flex:none}
+  .ledrow .lbl{min-width:60px;font-size:13px}
+  .ledrow input[type=range]{flex:1}
+  .ledrow .pct{font-family:var(--mono);font-size:12px;color:var(--muted);width:44px;text-align:right}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--chip);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--muted);cursor:pointer;transition:all .15s}
+  .chip.on{background:var(--accent);color:#04140a;font-weight:700;border-color:var(--accent)}
+  .attrs{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.7}
+  .attrs b{color:var(--text);font-weight:600}
+  .hint{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:6px}
+  .badge{font-size:11px;padding:3px 8px;border-radius:6px;background:var(--chip);border:1px solid var(--border);color:var(--muted)}
+  .btlist{list-style:none;font-family:var(--mono);font-size:12.5px;margin-top:8px}
+  .btlist li{padding:6px 8px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between}
+  .btlist li .name{color:var(--text)}
+  .toast{
+    position:fixed;bottom:22px;right:22px;z-index:100;
+    background:#0d1626;border:1px solid var(--border);border-left:4px solid var(--accent);
+    border-radius:10px;padding:12px 16px;font-size:13px;box-shadow:0 12px 40px rgba(0,0,0,.5);
+    transform:translateY(120%);opacity:0;transition:all .3s;max-width:340px;
+  }
+  .toast.show{transform:translateY(0);opacity:1}
+  .toast.err{border-left-color:var(--danger)}
+  .toast.busy{border-left-color:var(--accent2)}
+
+  /* Audio panel: big icon buttons */
+  .audiorow{display:flex;gap:12px;margin-top:6px}
+  .bigbtn{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;
+    padding:22px 12px;border-radius:12px;cursor:pointer;border:1px solid var(--border);
+    background:var(--panel2);color:var(--text);transition:all .15s;user-select:none;
+  }
+  .bigbtn .bi{font-size:28px}
+  .bigbtn .cap{font-size:12.5px;font-weight:600}
+  .bigbtn.record:hover{border-color:var(--danger);background:#1c0f14}
+  .bigbtn.record.recording{background:linear-gradient(135deg,#7f1d1d,#b91c1c);border-color:#ef4444;animation:pulse 1s infinite}
+  .bigbtn.play:hover{border-color:var(--accent);background:#0c1a12}
+  .bigbtn.play.playing{background:linear-gradient(135deg,#14532d,#15803d);border-color:#22c55e}
+  .bigbtn:disabled{opacity:.4;cursor:not-allowed}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+  .dur{display:flex;align-items:center;gap:12px;margin:14px 0 4px}
+  .dur input[type=range]{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+      <div class="logo">🤖</div>
+    <div>
+      <h1>ZONDO</h1>
+      <div class="sub">SG2002 · NPU YOLO11n Pose · AI Assistant</div>
+    </div>
+  </div>
+  <div class="status-pill">
+    <span class="dot" id="connDot"></span>
+    <span id="connTxt">connecting…</span>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- LEFT: live view + detector -->
+  <div>
+    <div class="card">
+      <h2><span class="icon">🎥</span> Live Detection</h2>
+      <div class="view">
+        <canvas id="view" width="640" height="640"></canvas>
+        <div class="view-meta">
+          <span class="tag">fps <span class="fps" id="fps">–</span></span>
+          <span class="tag">persons <span class="count" id="count">0</span></span>
+          <span class="tag" id="modelTag">yolo11n_pose</span>
+        </div>
+        <div class="empty-msg" id="emptyMsg">
+          <div>
+            <div class="big">🧍</div>
+            Waiting for detections…<br>
+            <span style="font-size:12px">Streaming over USB-eth · 640×640</span>
+          </div>
+        </div>
+        <div class="voff" id="voff"><span>📡 video offline</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="icon">🧠</span> Detector</h2>
+      <div class="chips" id="modelChips"></div>
+      <div class="row" style="margin-top:14px">
+        <span class="lbl">Confidence</span>
+        <input type="range" id="conf" min="5" max="95" value="50">
+        <span class="val" id="confVal">0.50</span>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="applyConf"><span class="bi">⚙️</span> Apply &amp; Restart</button>
+        <button class="btn ghost" id="restartDet"><span class="bi">🔄</span> Restart</button>
+      </div>
+      <div class="attrs">
+        model <b id="modelName">…</b> · status <b id="detStatus">…</b><br>
+        <span class="hint">Applying a new confidence restarts the on-device detector with the new threshold.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: device sensors -->
+  <div>
+    <div class="card">
+      <h2><span class="icon">💡</span> LEDs</h2>
+      <div class="ledgrid">
+        <div class="ledrow"><span class="swatch" style="background:#3b82f6"></span><span class="lbl">Blue</span>
+          <input type="range" class="led" data-led="blue" min="0" max="255" value="0"><span class="pct" id="pct-blue">0</span></div>
+        <div class="ledrow"><span class="swatch" style="background:#ef4444"></span><span class="lbl">Red</span>
+          <input type="range" class="led" data-led="red" min="0" max="255" value="0"><span class="pct" id="pct-red">0</span></div>
+        <div class="ledrow"><span class="swatch" style="background:#e5e7eb"></span><span class="lbl">White</span>
+          <input type="range" class="led" data-led="white" min="0" max="255" value="0"><span class="pct" id="pct-white">0</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="icon">🔌</span> GPIO</h2>
+      <div class="row">
+        <span class="lbl">GPIO 358</span>
+        <button class="btn toggle off" id="gpio358"><span class="bi">○</span> OFF</button>
+      </div>
+      <div class="attrs">GPIO 510 is input✔ · <span class="hint">Exposed pins on the Recamera 2002 header.</span></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="icon">🎙️</span> Microphone / Speaker</h2>
+      <div class="dur">
+        <span class="lbl" style="min-width:auto">Duration</span>
+        <input type="range" id="dur" min="1" max="15" value="3">
+        <span class="val" id="durVal">3s</span>
+      </div>
+      <div class="audiorow">
+        <button class="bigbtn record" id="recBtn">
+          <span class="bi">🎙️</span><span class="cap">Record</span>
+        </button>
+        <button class="bigbtn play" id="playBtn">
+          <span class="bi">🔊</span><span class="cap">Play</span>
+        </button>
+        <button class="bigbtn" id="stopBtn" style="flex:.5">
+          <span class="bi">⏹️</span><span class="cap">Stop</span>
+        </button>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <span class="lbl">Speaker vol</span>
+        <input type="range" id="svol" min="0" max="100" value="60"><span class="val" id="svolVal">60%</span>
+      </div>
+      <div class="row">
+        <span class="lbl">Mic gain</span>
+        <input type="range" id="mgain" min="0" max="24" value="12"><span class="val" id="mgainVal">12</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="icon">📶</span> Bluetooth</h2>
+      <div class="row">
+        <span class="lbl">Status</span><span class="badge" id="btStatus">–</span>
+        <button class="btn ghost" id="btScan"><span class="bi">🔍</span> Scan</button>
+      </div>
+      <ul class="btlist" id="btList"></ul>
+    </div>
+
+    <div class="card">
+      <h2><span class="icon">ℹ️</span> Device</h2>
+      <div class="attrs" id="devInfo">Loading…</div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn danger ghost" id="reboot"><span class="bi">🔁</span> Reboot Device</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ helpers ============ */
+const $ = (id) => document.getElementById(id);
+const cvs = $("view"), ctx = cvs.getContext("2d", { alpha: true });
+let last = 0, frames = 0, fpsShown = "–", curDet = null;
+const state = { leds: { blue:0, red:0, white:0 }, gpio358: 0, connected: false };
+
+function toast(msg, cls) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (cls ? " " + cls : "");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.className = "toast", 3200);
+}
+async function api(path, body, method) {
+  const r = await fetch(path, { method: method || (body ? "POST" : "GET"),
+    headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  return r.json();
+}
+function setConn(on) {
+  state.connected = on;
+  $("connDot").className = "dot " + (on ? "on" : "off");
+  $("connTxt").textContent = on ? "device connected" : "device offline";
+}
+
+/* ============ SSE live detections ============ */
+const es = new EventSource("/sse");
+es.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.type === "status") setConn(m.state === "connected");
+  if (m.type === "detection") { curDet = m.data; $("emptyMsg").style.display = "none"; draw(); }
+};
+
+  /* ============ canvas drawing (overlay over live video) ============ */
+const voff = $("voff");
+let videoLive = false, videoDeadAt = null;
+let lastBitmap = null;
+
+/* COCO-17 skeleton limbs */
+const SKELETON = [
+  [0,1],[0,2],[1,3],[2,4],         // nose↔eyes↔ears
+  [5,6],[5,7],[6,8],[7,9],[8,10],   // shoulders↔elbows↔wrists
+  [5,11],[6,12],[11,12],            // shoulders↔hips, hips
+  [11,13],[12,14],[13,15],[14,16]   // hips↔knees↔ankles
+];
+const KPT_COLOR = "#3b82f6";
+const LIMB_COLOR = "#f59e0b";
+const LIMB_ALPHA = 0.85;
+
+function markVideoDead() { videoLive = false; voff.classList.add("show"); }
+function markVideoLive() {
+  videoLive = true; voff.classList.remove("show");
+  if ($("emptyMsg").style.display === "grid") $("emptyMsg").style.display = "none";
+}
+
+/* Low-latency video: binary JPEG frames over WebSocket, rendered the instant
+   they arrive via createImageBitmap (skips multipart <img> buffering). Overlay
+   is drawn on the same canvas so video + pose stay in perfect sync. */
+function connectWSVideo() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws/video`);
+  ws.binaryType = "arraybuffer";
+
+  ws.onopen = () => { videoDeadAt = null; markVideoLive(); };
+  ws.onclose = () => { wsVideoTimer(); };
+  ws.onerror = () => ws.close();
+
+  /* latest-frame-wins decode: if a decode is still in flight, drop this
+     incoming frame - the next one is fresher, so queuing only adds delay and
+     stutter. decoded frame replaces lastBitmap; render() draws it. */
+  let decoding = false;
+  ws.onmessage = (e) => {
+    if (decoding) return;
+    decoding = true;
+    createImageBitmap(new Blob([e.data], { type: "image/jpeg" })).then((bmp) => {
+      if (lastBitmap) lastBitmap.close();
+      lastBitmap = bmp;
+      videoDeadAt = null;
+      markVideoLive();
+      render();
+    }).catch(() => {/* skip undecodable */})
+      .finally(() => { decoding = false; });
+  };
+}
+function wsVideoTimer() {
+  videoDeadAt = videoDeadAt || Date.now();
+  if (Date.now() - videoDeadAt > 3000) markVideoDead();
+  else setTimeout(wsVideoTimer, 3000);
+}
+function render() {
+  if (lastBitmap) {
+    ctx.clearRect(0, 0, 640, 640);
+    ctx.drawImage(lastBitmap, 0, 0, 640, 640);
+  }
+  drawOverlay();
+}
+function draw() {
+  render();
+}
+function drawOverlay() {
+  const d = curDet;
+  frames++;
+  const now = performance.now();
+  if (now - last > 1000) { fpsShown = frames; frames = 0; last = now; }
+  $("fps").textContent = fpsShown;
+
+  if (!d || !d.w || !d.dets || d.dets.length === 0) {
+    $("count").textContent = "0";
+    return;
+  }
+  $("count").textContent = d.dets.length;
+  const scale = 640 / d.w;
+
+  /* --- detection boxes --- */
+  d.dets.forEach((b) => {
+    const x = b.x*scale, y = b.y*scale, bw = b.w*scale, bh = b.h*scale;
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#22c55e"; ctx.shadowBlur = 12;
+    ctx.strokeRect(x, y, bw, bh);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(34,197,94,.9)";
+    ctx.font = "bold 16px Inter, sans-serif";
+    ctx.fillText(`PERSON ${(b.s*100).toFixed(0)}%`, x, Math.max(y - 8, 18));
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath(); ctx.arc(x+bw/2, y+bh/2, 3.5, 0, 2*Math.PI); ctx.fill();
+  });
+
+  /* --- pose skeleton overlay --- */
+  if (d.kps && d.kps.length > 0) {
+    ctx.globalAlpha = LIMB_ALPHA;
+    d.kps.forEach((person) => {
+      if (!person.p || person.p.length !== 17) return;
+      const pts = person.p; // [[x,y,conf], ...]
+      /* draw limbs first (behind dots) */
+      SKELETON.forEach(([a, b]) => {
+        const [ax, ay, ac] = pts[a];
+        const [bx, by, bc] = pts[b];
+        if (ac < 0.15 || bc < 0.15) return; // skip low-confidence limbs
+        ctx.beginPath();
+        ctx.moveTo(ax * scale, ay * scale);
+        ctx.lineTo(bx * scale, by * scale);
+        ctx.strokeStyle = LIMB_COLOR;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      });
+      /* draw keypoint dots */
+      pts.forEach(([px, py, conf]) => {
+        if (conf < 0.15) return;
+        ctx.beginPath();
+        ctx.arc(px * scale, py * scale, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = KPT_COLOR;
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+    });
+    ctx.globalAlpha = 1.0;
+  }
+}
+
+/* ============ detector controls ============ */
+async function refreshState() {
+  try {
+    const s = await api("/api/state");
+    Object.keys(state.leds).forEach(k => { if (s.leds[k] != null) state.leds[k] = s.leds[k]; });
+    syncLeds();
+    if (s.gpios && s.gpios["358"]) syncGpio(s.gpios["358"].value);
+    if (s.bt) $("btStatus").textContent = s.bt.up ? "UP" : "DOWN";
+    if (s.detector) {
+      $("modelName").textContent = s.detector.model || "—";
+      $("detStatus").textContent = s.detector.status || "—";
+      if (s.detector.confidence != null) {
+        $("conf").value = s.detector.confidence * 100;
+        $("confVal").textContent = s.detector.confidence.toFixed(2);
+      }
+    }
+    if (s.uptime != null) $("devInfo").innerHTML =
+      `uptime <b>${(s.uptime/60).toFixed(1)} min</b> · audio mic <b>${s.audio.mic?"✔":"✖"}</b> spk <b>${s.audio.speaker?"✔":"✖"}</b>`;
+  } catch (e) { $("devInfo").textContent = "state unavailable"; }
+}
+
+function syncLeds() {
+  ["blue","red","white"].forEach(k => {
+    const el = $(`pct-${k}`);
+    if (el) { el.textContent = state.leds[k]; }
+    const r = document.querySelector(`.led[data-led="${k}"]`);
+    if (r && document.activeElement !== r) r.value = state.leds[k];
+  });
+}
+function syncGpio(v) {
+  state.gpio358 = v;
+  const b = $("gpio358");
+  b.className = "btn toggle " + (v == 1 ? "on" : "off");
+  b.innerHTML = `<span class="bi">${v == 1 ? "●" : "○"}</span> ${v == 1 ? "ON" : "OFF"}`;
+}
+
+/* build model chips from /api/detector */
+async function buildModels() {
+  try {
+    const d = await api("/api/detector");
+    $("modelName").textContent = d.model || "—";
+    $("modelTag").textContent = d.model || "yolo11n";
+    const wrap = $("modelChips");
+    (d.models || ["yolo11n"]).forEach(m => {
+      const c = document.createElement("div");
+      c.className = "chip" + (m === d.model ? " on" : "");
+      c.textContent = m;
+      c.onclick = () => {
+        wrap.querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
+        c.classList.add("on");
+        toast(`Selected model: ${m}`);
+      };
+      wrap.appendChild(c);
+    });
+  } catch (e) { /* non-fatal */ }
+}
+
+/* ============ events ============ */
+document.querySelectorAll(".led").forEach(r => {
+  r.addEventListener("input", () => $(`pct-${r.dataset.led}`).textContent = r.value);
+  r.addEventListener("change", async () => {
+    state.leds[r.dataset.led] = +r.value;
+    $(`pct-${r.dataset.led}`).textContent = r.value;
+    await api("/api/leds", { led: r.dataset.led, value: +r.value });
+  });
+});
+
+$("gpio358").onclick = async () => {
+  const newv = state.gpio358 == 1 ? 0 : 1;
+  const r = await api("/api/gpio", { gpio: 358, value: newv });
+  syncGpio(r.value);
+};
+
+$("conf").addEventListener("input", () => $("confVal").textContent = (($("conf").value)/100).toFixed(2));
+$("applyConf").onclick = async () => {
+  const v = (+$("conf").value)/100;
+  toast("Applying confidence " + v.toFixed(2) + " — restarting detector…", "busy");
+  const r = await api("/api/detector/confidence", { value: v });
+  toast("Detector restarted @ " + (r.confidence||v).toFixed(2), r.restart && r.restart.rc === 0 ? "" : "err");
+  await refreshState();
+};
+$("restartDet").onclick = async () => {
+  toast("Restarting detector…", "busy");
+  await api("/api/detector/restart", {});
+  await refreshState();
+};
+
+/* --- audio: two icon buttons + duration slider --- */
+$("dur").addEventListener("input", () => $("durVal").textContent = $("dur").value + "s");
+$("recBtn").onclick = async () => {
+  const secs = +$("dur").value;
+  $("recBtn").disabled = true;
+  $("recBtn").classList.add("recording");
+  toast(`Recording ${secs}s from mic…`, "busy");
+  try {
+    const r = await api("/api/audio/record", { seconds: secs });
+    toast("Recording saved — ready to play", r.rc === 0 ? "" : "err");
+  } catch (e) { toast("Record failed", "err"); }
+  $("recBtn").classList.remove("recording");
+  $("recBtn").disabled = false;
+  await refreshState();
+};
+$("playBtn").onclick = async () => {
+  const vol = +$("svol").value;
+  $("playBtn").disabled = true;
+  $("playBtn").classList.add("playing");
+  toast("Playing back…", "busy");
+  try {
+    const r = await api("/api/audio/play", { path: "/tmp/rec.wav", volume: vol });
+    setTimeout(() => { $("playBtn").classList.remove("playing"); $("playBtn").disabled = false; }, 1600);
+    toast("▶︎ Playing " + (r.playing || "clip"));
+  } catch (e) {
+    $("playBtn").classList.remove("playing"); $("playBtn").disabled = false;
+    toast("Play failed", "err");
+  }
+};
+$("stopBtn").onclick = async () => { await api("/api/audio/stop", {}); toast("Stopped"); };
+
+$("svol").addEventListener("input", () => $("svolVal").textContent = $("svol").value + "%");
+$("svol").addEventListener("change", async () => await api("/api/audio/volume", { volume: +$("svol").value }));
+$("mgain").addEventListener("input", () => $("mgainVal").textContent = $("mgain").value);
+$("mgain").addEventListener("change", async () => await api("/api/audio/micgain", { gain: +$("mgain").value }));
+
+/* --- bluetooth --- */
+$("btScan").onclick = async () => {
+  $("btScan").disabled = true;
+  toast("Scanning Bluetooth (6s)…", "busy");
+  const r = await api("/api/bt/scan", {});
+  $("btScan").disabled = false;
+  const list = $("btList");
+  list.innerHTML = "";
+  if (!r.devices || r.devices.length === 0) { list.innerHTML = "<li>no devices found</li>"; toast("No BT devices found"); return; }
+  r.devices.forEach(d => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="name">${d.name}</span><span>${d.mac}</span>`;
+    list.appendChild(li);
+  });
+  toast(`Found ${r.devices.length} device(s)`);
+};
+
+/* --- reboot --- */
+$("reboot").onclick = async () => {
+  if (!confirm("Reboot the device? The detector and dashboard will go offline for ~40s.")) return;
+  toast("Rebooting device…", "busy");
+  await api("/api/reboot", {});
+  setTimeout(() => { setConn(false); }, 500);
+};
+
+/* ============ init ============ */
+refreshState();
+buildModels();
+setInterval(refreshState, 5000);
+connectWSVideo();
+</script>
+</body>
+</html>
