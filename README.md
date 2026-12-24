@@ -55,6 +55,7 @@ So the reader has to start first, every time, including after you change a setti
 
 ## Being honest
 
+- **Who did what.** The bridge, the dashboard and the setup on the camera are mine, from September 2026. `pretend_camera.py`, and two small repairs to the dashboard, were a coding agent (Claude), in December.
 - **The camera's own programs aren't here.** The C++ that runs the detector lives on the camera, and I haven't copied it off yet. What's here is everything on the computer's side, and it works against the pretend camera.
 - **I haven't re-run the ROS 2 half lately.** The plain-text half I ran on 24 December 2026.
 - **It's called Zondo because of [the plan](ZONDO_PLAN.md)**, which was to give it a voice and a personality. It has a microphone, a speaker and an opinion slider. It hasn't got the personality yet.
