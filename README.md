@@ -47,7 +47,7 @@ Then open <http://localhost:3100>. No installing, unless you want to see the peo
 
 Two programs on the camera talk through a pipe. One finds people and writes. The other reads and sends.
 
-If the writer starts first, it opens the pipe and waits politely for a reader. Forever. No error, no message. It's just a camera, looking at a room, not mentioning it.
+If the writer starts first, it opens the pipe and waits politely for a reader. If nobody comes, it'll wait for ever. No error, no message. It's just a camera, looking at a room, not mentioning it.
 
 So the reader has to start first, every time, including after you change a setting. Once you know, it's one line. Before you know, it's a broken camera.
 
